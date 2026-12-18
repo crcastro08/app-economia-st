@@ -1,6 +1,17 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { fetchInitialData, saveRecord, fetchRecordsByDate } from './services/api';
 
+const getElSalvadorDate = () => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/El_Salvador',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(new Date());
+  const get = (type) => parts.find(p => p.type === type)?.value;
+  return `${get('year')}-${get('month')}-${get('day')}`;
+};
+
 function App() {
   const [activeTab, setActiveTab] = useState("registro");
   const [loading, setLoading] = useState(true);
@@ -10,13 +21,13 @@ function App() {
   const autocompleteRef = useRef(null);
 
   // States for query tab
-  const [queryDate, setQueryDate] = useState(new Date().toISOString().split("T")[0]);
+  const [queryDate, setQueryDate] = useState(getElSalvadorDate);
   const [queryResults, setQueryResults] = useState([]);
   const [queryLoading, setQueryLoading] = useState(false);
   const [queryError, setQueryError] = useState(null);
   
-  const [formData, setFormData] = useState({
-    fecha: new Date().toISOString().split('T')[0],
+  const [formData, setFormData] = useState(() => ({
+    fecha: getElSalvadorDate(),
     responsable: "",
     miembro: "",
     correo: "",
@@ -29,7 +40,7 @@ function App() {
     enviarCorreo: true,
     radioFila: "1",
     cat2: ""
-  });
+  }));
 
   const [memberDetails, setMemberDetails] = useState({
     categoria: "-",
@@ -530,14 +541,18 @@ function App() {
           ) : (
             <>
               <div className="glass-card" style={{ padding: '16px', overflow: 'hidden' }}>
-                <h3 style={{ fontSize: '13px', color: 'var(--accent-color)', textTransform: 'uppercase', marginBottom: '14px', paddingLeft: '8px', fontWeight: 600, letterSpacing: '1px' }}>
-                  Registros Encontrados
-                </h3>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', padding: '0 8px', flexWrap: 'wrap', gap: '8px' }}>
+                  <h3 style={{ fontSize: '13px', color: 'var(--accent-color)', textTransform: 'uppercase', margin: 0, fontWeight: 600, letterSpacing: '1px' }}>
+                    Registros Encontrados
+                  </h3>
+                  <span style={{ fontSize: '13px', fontWeight: 600, opacity: 0.85 }}>
+                    Fecha: {queryResults[0]?.fecha ? queryResults[0].fecha.split('T')[0].split(' ')[0] : queryDate}
+                  </span>
+                </div>
                 <div className="table-responsive">
                   <table className="custom-table">
                     <thead>
                       <tr>
-                        <th>Fecha</th>
                         <th>Miembro</th>
                         <th>Concepto</th>
                         <th>Medio Pago</th>
@@ -547,7 +562,6 @@ function App() {
                     <tbody>
                       {queryResults.map((row, idx) => (
                         <tr key={idx}>
-                          <td>{row.fecha.split('T')[0].split(' ')[0]}</td>
                           <td className="font-semibold">{row.miembro}</td>
                           <td><span className="badge-concept">{row.concepto}</span></td>
                           <td>
