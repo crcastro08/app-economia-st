@@ -70,3 +70,37 @@ export const fetchRecordsByDate = async (dateStr) => {
     throw error;
   }
 };
+
+export const fetchRecordsByMember = async (memberName) => {
+  const MEMBER_QUERY_URL = "https://script.google.com/macros/s/AKfycbwwBLEvwXHuIwPZMQ9TGtftZuBIrBkfubGUoI5lOr1ljGU8UvFEANoaC-P6YOhr4ZZQ/exec";
+  try {
+    const response = await fetch(`${MEMBER_QUERY_URL}?miembro=${encodeURIComponent(memberName)}`);
+    if (!response.ok) throw new Error("Error en la consulta de Google Sheets");
+    const results = await response.json();
+    if (results && results.error) throw new Error(results.error);
+    if (!Array.isArray(results)) throw new Error("La respuesta de Google Sheets no es válida.");
+
+    const records = results.map(row => ({
+      fecha: row.Fecha ? String(row.Fecha).split("T")[0].split(" ")[0].trim() : "",
+      miembro: row.Miembro || "",
+      concepto: row.Concepto || "",
+      valor: typeof row.Valor === "number"
+        ? row.Valor
+        : parseFloat(String(row.Valor || 0).replace(/[$,]/g, "")) || 0
+    }));
+
+    const toTimestamp = (fecha) => {
+      if (!fecha) return 0;
+      const parsed = /^\d{4}-\d{2}-\d{2}$/.test(fecha)
+        ? new Date(`${fecha}T12:00:00`).getTime()
+        : new Date(fecha).getTime();
+      return Number.isNaN(parsed) ? 0 : parsed;
+    };
+
+    records.sort((a, b) => toTimestamp(b.fecha) - toTimestamp(a.fecha));
+    return records;
+  } catch (error) {
+    console.error("Fetch by member error:", error);
+    throw error;
+  }
+};

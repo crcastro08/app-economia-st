@@ -1,5 +1,14 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { fetchInitialData, saveRecord, fetchRecordsByDate } from './services/api';
+import { fetchInitialData, saveRecord, fetchRecordsByDate, fetchRecordsByMember } from './services/api';
+
+const formatDisplayDate = (dateStr) => {
+  if (!dateStr) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const [y, m, d] = dateStr.split("-");
+    return `${d}/${m}/${y}`;
+  }
+  return dateStr;
+};
 
 const getElSalvadorDate = () => {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -26,6 +35,16 @@ function App() {
   const [queryLoading, setQueryLoading] = useState(false);
   const [queryError, setQueryError] = useState(null);
   const [showFullReport, setShowFullReport] = useState(false);
+
+  // States for member query tab
+  const [memberSearch, setMemberSearch] = useState("");
+  const [selectedMemberQuery, setSelectedMemberQuery] = useState("");
+  const [showMemberSuggestions, setShowMemberSuggestions] = useState(false);
+  const [memberRecords, setMemberRecords] = useState([]);
+  const [memberLoading, setMemberLoading] = useState(false);
+  const [memberError, setMemberError] = useState(null);
+  const memberAutocompleteRef = useRef(null);
+  const memberRequestIdRef = useRef(0);
   
   const [formData, setFormData] = useState(() => ({
     fecha: getElSalvadorDate(),
@@ -77,6 +96,9 @@ function App() {
     const handleClickOutside = (event) => {
       if (autocompleteRef.current && !autocompleteRef.current.contains(event.target)) {
         setShowSuggestions(false);
+      }
+      if (memberAutocompleteRef.current && !memberAutocompleteRef.current.contains(event.target)) {
+        setShowMemberSuggestions(false);
       }
     };
 
@@ -137,6 +159,46 @@ function App() {
       m.nombre.toLowerCase().includes(search.toLowerCase())
     ).slice(0, 10);
   }, [search, data.miembros]);
+
+  const uniqueMemberNames = useMemo(() => {
+    const names = (data.miembros || []).map(m => m.nombre).filter(Boolean);
+    return Array.from(new Set(names)).sort((a, b) => a.localeCompare(b, 'es'));
+  }, [data.miembros]);
+
+  const filteredMemberQueryList = useMemo(() => {
+    const term = memberSearch.trim().toLowerCase();
+    if (!term) return uniqueMemberNames;
+    return uniqueMemberNames.filter(name => name.toLowerCase().includes(term));
+  }, [uniqueMemberNames, memberSearch]);
+
+  const handleMemberQuery = useCallback(async (memberName) => {
+    if (!memberName) return;
+    const reqId = ++memberRequestIdRef.current;
+    setMemberLoading(true);
+    setMemberError(null);
+    try {
+      const records = await fetchRecordsByMember(memberName);
+      if (reqId === memberRequestIdRef.current) {
+        setMemberRecords(records);
+      }
+    } catch (err) {
+      console.error(err);
+      if (reqId === memberRequestIdRef.current) {
+        setMemberError(err.message || "Error al consultar Google Sheets. Verifique la conexión.");
+      }
+    } finally {
+      if (reqId === memberRequestIdRef.current) {
+        setMemberLoading(false);
+      }
+    }
+  }, []);
+
+  const handleSelectMemberQuery = (name) => {
+    setSelectedMemberQuery(name);
+    setMemberSearch(name);
+    setShowMemberSuggestions(false);
+    handleMemberQuery(name);
+  };
 
   const handleSelectMember = (nombre) => {
     setSearch(nombre);
@@ -300,7 +362,7 @@ function App() {
   }
 
   return (
-    <div className={`app-wrapper ${activeTab === 'consulta' ? 'wide' : ''}`}>
+    <div className={`app-wrapper ${activeTab === 'consulta' || activeTab === 'miembro' ? 'wide' : ''}`}>
       <header style={{ textAlign: 'center', marginBottom: '20px' }}>
         <h1>App Economía</h1>
         <p className="subtitle">Registro de pagos y membresías</p>
@@ -327,6 +389,16 @@ function App() {
             <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           Consulta por Fecha
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${activeTab === 'miembro' ? 'active' : ''}`}
+          onClick={() => setActiveTab('miembro')}
+        >
+          <svg style={{ width: 18, height: 18 }} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+          Consulta Miembro
         </button>
       </div>
 
@@ -532,7 +604,7 @@ function App() {
             </button>
           </div>
         </form>
-      ) : (
+      ) : activeTab === 'consulta' ? (
         <div style={{ animation: 'slideUp 0.5s ease-out' }}>
           <div className="glass-card">
             <div className="query-filter-card">
@@ -617,6 +689,121 @@ function App() {
               </div>
 
               {renderGroupedSums()}
+            </>
+          )}
+        </div>
+      ) : (
+        <div style={{ animation: 'slideUp 0.5s ease-out' }}>
+          <div className="glass-card" style={{ position: 'relative', zIndex: 20 }}>
+            <div className="input-group" style={{ marginBottom: 0 }}>
+              <label>Filtrar por Miembro</label>
+              <div className="autocomplete-container" ref={memberAutocompleteRef}>
+                <input
+                  type="text"
+                  placeholder="Selecciona o busca un miembro..."
+                  value={memberSearch}
+                  onChange={e => {
+                    setMemberSearch(e.target.value);
+                    setShowMemberSuggestions(true);
+                  }}
+                  onFocus={() => setShowMemberSuggestions(true)}
+                />
+                {showMemberSuggestions && filteredMemberQueryList.length > 0 && (
+                  <div className="suggestions-list">
+                    {filteredMemberQueryList.map((name, idx) => (
+                      <div
+                        key={idx}
+                        className="suggestion-item"
+                        onClick={() => handleSelectMemberQuery(name)}
+                      >
+                        {name}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {!selectedMemberQuery ? (
+            <div className="glass-card">
+              <div className="status-box">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+                <p>Selecciona un miembro en el buscador superior para cargar los movimientos de su cuenta.</p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="info-banner">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <p>Mostrando datos de los últimos 12 meses (incluido el mes actual) obtenidos de Google Sheets. Se omiten los registros anulados.</p>
+              </div>
+
+              {memberLoading ? (
+                <div className="glass-card">
+                  <div className="status-box">
+                    <div className="loader" style={{ width: 36, height: 36 }}></div>
+                    <p>Cargando registros desde Google Sheets...</p>
+                  </div>
+                </div>
+              ) : memberError ? (
+                <div className="glass-card">
+                  <div className="status-box error">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                    <p>{memberError}</p>
+                    <button type="button" onClick={() => handleMemberQuery(selectedMemberQuery)} style={{ width: 'auto', padding: '8px 20px', fontSize: 14 }}>Reintentar</button>
+                  </div>
+                </div>
+              ) : memberRecords.length === 0 ? (
+                <div className="glass-card">
+                  <div className="status-box">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <p>No se encontraron movimientos de economía para este miembro en los últimos 12 meses.</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="glass-card" style={{ padding: '16px', overflow: 'hidden' }}>
+                  <div style={{ marginBottom: '14px', padding: '0 8px' }}>
+                    <h3 style={{ fontSize: '13px', color: 'var(--accent-color)', textTransform: 'uppercase', margin: 0, fontWeight: 600, letterSpacing: '1px' }}>
+                      Registros Encontrados
+                    </h3>
+                    <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '4px' }}>
+                      Miembro: {selectedMemberQuery}
+                    </div>
+                  </div>
+                  <div className="table-responsive">
+                    <table className="custom-table member-table">
+                      <thead>
+                        <tr>
+                          <th>Fecha</th>
+                          <th>Concepto</th>
+                          <th className="text-right">Valor</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {memberRecords.map((row, idx) => (
+                          <tr key={idx}>
+                            <td>{formatDisplayDate(row.fecha)}</td>
+                            <td><span className="badge-concept">{row.concepto}</span></td>
+                            <td className="font-bold text-right">${row.valor.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="table-footer">
+                    Total registros: {memberRecords.length}
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>

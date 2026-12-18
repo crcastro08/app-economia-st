@@ -719,3 +719,66 @@ button:disabled {
   font-size: 20px;
 }
 
+/* Info banner & Member query table */
+.info-banner {
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.info-banner svg {
+  width: 18px;
+  height: 18px;
+  color: var(--secondary-color);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.info-banner p {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.table-footer {
+  padding: 12px 16px 4px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 560px) {
+  .tabs-container {
+    gap: 4px;
+    padding: 5px;
+  }
+
+  .tab-btn {
+    padding: 10px 6px;
+    font-size: 12px;
+    gap: 4px;
+    flex-direction: column;
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  .member-table th,
+  .member-table td {
+    padding: 10px 8px;
+    font-size: 12px;
+  }
+
+  .member-table td:nth-child(2) {
+    white-space: normal;
+    word-break: break-word;
+  }
+}
+
