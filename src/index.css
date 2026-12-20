@@ -782,3 +782,129 @@ button:disabled {
   }
 }
 
+/* Edit record button & modal */
+.icon-edit-btn {
+  width: 30px;
+  height: 30px;
+  margin-top: 0;
+  padding: 0;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--secondary-color);
+  box-shadow: none;
+}
+
+.icon-edit-btn:hover {
+  background: var(--primary-color);
+  color: #ffffff;
+  transform: none;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);
+}
+
+.icon-edit-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.edit-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+  animation: fadeInModal 0.18s ease-out;
+}
+
+.edit-modal-card {
+  background: #ffffff;
+  border: 1px solid var(--card-border);
+  border-radius: 22px;
+  padding: 20px;
+  width: 100%;
+  max-width: 520px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  box-shadow: 0 20px 40px -10px rgba(15, 23, 42, 0.25);
+}
+
+.edit-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.edit-modal-header h2 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.edit-modal-card .input-group {
+  margin-bottom: 14px;
+}
+
+.edit-modal-card input,
+.edit-modal-card select,
+.edit-modal-card textarea {
+  padding: 11px 13px;
+  font-size: 14px;
+}
+
+.edit-error-banner {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  color: var(--error);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 14px;
+}
+
+.edit-modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.edit-modal-actions button {
+  margin-top: 0;
+  padding: 13px 16px;
+  font-size: 15px;
+}
+
+.btn-secondary {
+  background: #e2e8f0;
+  color: var(--text-primary);
+  box-shadow: none;
+}
+
+.btn-secondary:hover {
+  background: #cbd5e1;
+  transform: none;
+  box-shadow: none;
+}
+
+@media (max-width: 560px) {
+  .edit-modal-card {
+    padding: 16px;
+    border-radius: 18px;
+  }
+
+  .edit-modal-card .row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+

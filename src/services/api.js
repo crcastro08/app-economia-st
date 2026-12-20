@@ -1,4 +1,4 @@
-const GAS_URL = "https://script.google.com/macros/s/AKfycbz8J5mx1P09NNBanf4QhEsjrRb-871FrBhFl5sP406MdsMprdgtluPNETvoa6a8dQxF/exec";
+const GAS_URL = "https://script.google.com/macros/s/AKfycbwOtEVxT4iRguVEH7t5uqev7xhDgDXfJewpxU6Lw0TdQlSBvXKFUnqos95WmYf7eCzd/exec";
 const TOKEN = "MiClaveSecreta1234";
 
 export const fetchInitialData = async () => {
@@ -49,21 +49,27 @@ export const saveRecordWithResponse = async (data) => {
 };
 
 export const fetchRecordsByDate = async (dateStr) => {
-  const QUERY_URL = "https://script.google.com/macros/s/AKfycbx6fq562Q1Qyp-CwlY-oIVAZkJjHc3f1WaeaZ3QaSWDu9YM9G6yWRsirtvhW7xa41V7/exec";
   try {
-    const response = await fetch(`${QUERY_URL}?fecha=${dateStr}`);
+    const response = await fetch(`${GAS_URL}?token=${encodeURIComponent(TOKEN)}&fecha=${encodeURIComponent(dateStr)}`);
     if (!response.ok) throw new Error("Error en la consulta de Google Sheets");
     const results = await response.json();
     if (results.error) throw new Error(results.error);
 
     // Map Sheet response columns (Fecha, Miembro, Concepto, Medio_Pago, Valor)
-    // to match lowerCamelCase fields expected in App.jsx (fecha, miembro, concepto, medioPago, valor)
+    // plus optional full editable fields returned by the unified GAS backend
     return results.map(row => ({
+      fila: row.fila ?? null,
       fecha: row.Fecha || "",
+      responsable: row.Responsable || "",
       miembro: row.Miembro || "",
       concepto: row.Concepto || "",
+      esCuota: row.Es_Cuota || "",
       medioPago: row.Medio_Pago || "",
-      valor: parseFloat(row.Valor) || 0
+      valor: parseFloat(row.Valor) || 0,
+      saldo: row.Saldo !== undefined && row.Saldo !== "" ? parseFloat(row.Saldo) || 0 : 0,
+      observaciones: row.Observaciones || "",
+      codigo: row.Codigo || "",
+      fechaRegistro: row.Fecha_Registro || ""
     }));
   } catch (error) {
     console.error("Fetch by date error:", error);
@@ -71,10 +77,34 @@ export const fetchRecordsByDate = async (dateStr) => {
   }
 };
 
-export const fetchRecordsByMember = async (memberName) => {
-  const MEMBER_QUERY_URL = "https://script.google.com/macros/s/AKfycbwwBLEvwXHuIwPZMQ9TGtftZuBIrBkfubGUoI5lOr1ljGU8UvFEANoaC-P6YOhr4ZZQ/exec";
+export const updateRecord = async (recordData) => {
   try {
-    const response = await fetch(`${MEMBER_QUERY_URL}?miembro=${encodeURIComponent(memberName)}`);
+    const response = await fetch(GAS_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain;charset=utf-8",
+      },
+      body: JSON.stringify({
+        token: TOKEN,
+        action: "editar",
+        data: recordData
+      })
+    });
+    if (!response.ok) throw new Error("Error de red al actualizar el registro");
+    const result = await response.json();
+    if (result.error || result.ok === false) {
+      throw new Error(result.error || "No se pudo actualizar el registro");
+    }
+    return result;
+  } catch (error) {
+    console.error("Update error:", error);
+    throw error;
+  }
+};
+
+export const fetchRecordsByMember = async (memberName) => {
+  try {
+    const response = await fetch(`${GAS_URL}?token=${encodeURIComponent(TOKEN)}&miembro=${encodeURIComponent(memberName)}`);
     if (!response.ok) throw new Error("Error en la consulta de Google Sheets");
     const results = await response.json();
     if (results && results.error) throw new Error(results.error);

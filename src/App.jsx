@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { fetchInitialData, saveRecord, fetchRecordsByDate, fetchRecordsByMember } from './services/api';
+import { fetchInitialData, saveRecord, fetchRecordsByDate, fetchRecordsByMember, updateRecord } from './services/api';
 
 const formatDisplayDate = (dateStr) => {
   if (!dateStr) return "";
@@ -45,6 +45,13 @@ function App() {
   const [memberError, setMemberError] = useState(null);
   const memberAutocompleteRef = useRef(null);
   const memberRequestIdRef = useRef(0);
+
+  // States for editing a queried record
+  const [editingRecord, setEditingRecord] = useState(null);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState(null);
+  const [showEditMemberSuggestions, setShowEditMemberSuggestions] = useState(false);
+  const editMemberAutocompleteRef = useRef(null);
   
   const [formData, setFormData] = useState(() => ({
     fecha: getElSalvadorDate(),
@@ -99,6 +106,9 @@ function App() {
       }
       if (memberAutocompleteRef.current && !memberAutocompleteRef.current.contains(event.target)) {
         setShowMemberSuggestions(false);
+      }
+      if (editMemberAutocompleteRef.current && !editMemberAutocompleteRef.current.contains(event.target)) {
+        setShowEditMemberSuggestions(false);
       }
     };
 
@@ -198,6 +208,92 @@ function App() {
     setMemberSearch(name);
     setShowMemberSuggestions(false);
     handleMemberQuery(name);
+  };
+
+  const filteredEditMemberList = useMemo(() => {
+    if (!editingRecord) return [];
+    const term = (editingRecord.miembro || "").trim().toLowerCase();
+    if (!term) return uniqueMemberNames.slice(0, 10);
+    return uniqueMemberNames.filter(name => name.toLowerCase().includes(term)).slice(0, 10);
+  }, [uniqueMemberNames, editingRecord]);
+
+  const handleOpenEdit = (row) => {
+    setEditError(null);
+    setShowEditMemberSuggestions(false);
+    const rowFecha = row.fecha ? row.fecha.split('T')[0].split(' ')[0] : queryDate;
+    setEditingRecord({
+      fila: row.fila,
+      fecha: rowFecha,
+      responsable: row.responsable || "",
+      miembro: row.miembro || "",
+      concepto: row.concepto || "",
+      esCuota: row.esCuota || "",
+      formaDePago: row.medioPago || "Efectivo",
+      valor: row.valor ?? 0,
+      saldo: row.saldo ?? 0,
+      observaciones: row.observaciones || "",
+      codigo: row.codigo || "",
+      original: {
+        fecha: rowFecha,
+        miembro: row.miembro || "",
+        fechaRegistro: row.fechaRegistro || ""
+      }
+    });
+  };
+
+  const handleEditConceptoChange = (newConcepto) => {
+    const c = (data.conceptos || []).find(x => x.concepto === newConcepto);
+    setEditingRecord(prev => {
+      if (!prev) return prev;
+      const esCuota = c && c.esCuota ? c.esCuota.toLowerCase() : prev.esCuota;
+      let codigo = prev.codigo;
+      if (esCuota === "si") {
+        const miem = (data.miembros || []).find(x => x.nombre === prev.miembro);
+        if (miem && miem.codigoRef) codigo = miem.codigoRef;
+      } else if (c && c.codigoAux !== undefined) {
+        codigo = c.codigoAux;
+      }
+      return { ...prev, concepto: newConcepto, esCuota, codigo };
+    });
+  };
+
+  const handleEditSelectMember = (name) => {
+    setShowEditMemberSuggestions(false);
+    setEditingRecord(prev => {
+      if (!prev) return prev;
+      let codigo = prev.codigo;
+      if ((prev.esCuota || "").toLowerCase() === "si") {
+        const miem = (data.miembros || []).find(x => x.nombre === name);
+        if (miem && miem.codigoRef) codigo = miem.codigoRef;
+      }
+      return { ...prev, miembro: name, codigo };
+    });
+  };
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    if (!editingRecord) return;
+    if (!editingRecord.responsable || !editingRecord.responsable.trim()) {
+      setEditError("Debe seleccionar un responsable.");
+      return;
+    }
+    if (!editingRecord.miembro || !editingRecord.miembro.trim()) {
+      setEditError("Debe indicar un miembro.");
+      return;
+    }
+
+    setEditSaving(true);
+    setEditError(null);
+    try {
+      await updateRecord(editingRecord);
+      setEditingRecord(null);
+      await handleQuery();
+      alert("Registro actualizado con éxito");
+    } catch (err) {
+      setEditError(err.message || "Error al guardar los cambios.");
+    } finally {
+      setEditSaving(false);
+    }
   };
 
   const handleSelectMember = (nombre) => {
@@ -305,6 +401,8 @@ function App() {
     ? queryResults[0].fecha.split('T')[0].split(' ')[0]
     : queryDate;
 
+  const canEditRows = queryResults.some(r => r.fila !== null && r.fila !== undefined);
+
   const renderQueryTable = () => (
     <div className="table-responsive">
       <table className="custom-table">
@@ -314,6 +412,7 @@ function App() {
             <th>Concepto</th>
             <th>Medio Pago</th>
             <th className="text-right">Valor</th>
+            {canEditRows && <th style={{ width: 40 }}></th>}
           </tr>
         </thead>
         <tbody>
@@ -327,6 +426,23 @@ function App() {
                 </span>
               </td>
               <td className="font-bold text-right">${row.valor.toFixed(2)}</td>
+              {canEditRows && (
+                <td className="text-right">
+                  {row.fila !== null && row.fila !== undefined && (
+                    <button
+                      type="button"
+                      className="icon-edit-btn"
+                      title="Editar registro"
+                      aria-label="Editar registro"
+                      onClick={() => handleOpenEdit(row)}
+                    >
+                      <svg fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                    </button>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -830,6 +946,188 @@ function App() {
           <div className="fullscreen-modal-body">
             {renderQueryTable()}
             {renderGroupedSums()}
+          </div>
+        </div>
+      )}
+
+      {editingRecord && (
+        <div className="edit-modal-overlay" role="dialog" aria-modal="true" aria-label="Editar Registro">
+          <div className="edit-modal-card">
+            <div className="edit-modal-header">
+              <h2>Editar Registro</h2>
+              <button
+                type="button"
+                className="close-modal-btn"
+                onClick={() => setEditingRecord(null)}
+                disabled={editSaving}
+              >
+                <svg style={{ width: 16, height: 16 }} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+                Cerrar
+              </button>
+            </div>
+
+            {editError && <div className="edit-error-banner">{editError}</div>}
+
+            <form onSubmit={handleSaveEdit}>
+              <div className="row">
+                <div className="input-group">
+                  <label>Fecha</label>
+                  <input
+                    type="date"
+                    value={editingRecord.fecha}
+                    onChange={e => setEditingRecord({ ...editingRecord, fecha: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="input-group">
+                  <label>Responsable</label>
+                  <select
+                    value={editingRecord.responsable}
+                    onChange={e => setEditingRecord({ ...editingRecord, responsable: e.target.value })}
+                    required
+                  >
+                    <option value="">Seleccione...</option>
+                    {editingRecord.responsable && !(data.responsables || []).includes(editingRecord.responsable) && (
+                      <option value={editingRecord.responsable}>{editingRecord.responsable}</option>
+                    )}
+                    {(data.responsables || []).map(r => (
+                      <option key={r} value={r}>{r}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="input-group">
+                <label>Miembro</label>
+                <div className="autocomplete-container" ref={editMemberAutocompleteRef}>
+                  <input
+                    type="text"
+                    value={editingRecord.miembro}
+                    onChange={e => {
+                      setEditingRecord({ ...editingRecord, miembro: e.target.value });
+                      setShowEditMemberSuggestions(true);
+                    }}
+                    onFocus={() => setShowEditMemberSuggestions(true)}
+                    required
+                  />
+                  {showEditMemberSuggestions && filteredEditMemberList.length > 0 && (
+                    <div className="suggestions-list">
+                      {filteredEditMemberList.map((name, idx) => (
+                        <div
+                          key={idx}
+                          className="suggestion-item"
+                          onClick={() => handleEditSelectMember(name)}
+                        >
+                          {name}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="row">
+                <div className="input-group">
+                  <label>Concepto</label>
+                  <select
+                    value={editingRecord.concepto}
+                    onChange={e => handleEditConceptoChange(e.target.value)}
+                    required
+                  >
+                    <option value="">Seleccione...</option>
+                    {editingRecord.concepto && !(data.conceptos || []).some(c => c.concepto === editingRecord.concepto) && (
+                      <option value={editingRecord.concepto}>{editingRecord.concepto}</option>
+                    )}
+                    {(data.conceptos || []).map(c => (
+                      <option key={c.concepto} value={c.concepto}>{c.concepto}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="input-group">
+                  <label>Es Cuota</label>
+                  <input
+                    type="text"
+                    value={editingRecord.esCuota}
+                    onChange={e => setEditingRecord({ ...editingRecord, esCuota: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="row">
+                <div className="input-group">
+                  <label>Valor ($)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={editingRecord.valor}
+                    onChange={e => setEditingRecord({ ...editingRecord, valor: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="input-group">
+                  <label>Forma de Pago</label>
+                  <select
+                    value={editingRecord.formaDePago}
+                    onChange={e => setEditingRecord({ ...editingRecord, formaDePago: e.target.value })}
+                  >
+                    {editingRecord.formaDePago && !["Efectivo", "Tarjeta", "Transferencia", "Pagala", "PayWay", "Especies"].includes(editingRecord.formaDePago) && (
+                      <option value={editingRecord.formaDePago}>{editingRecord.formaDePago}</option>
+                    )}
+                    <option>Efectivo</option>
+                    <option>Tarjeta</option>
+                    <option>Transferencia</option>
+                    <option>Pagala</option>
+                    <option>PayWay</option>
+                    <option>Especies</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="row">
+                <div className="input-group">
+                  <label>Saldo</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={editingRecord.saldo}
+                    onChange={e => setEditingRecord({ ...editingRecord, saldo: e.target.value })}
+                  />
+                </div>
+                <div className="input-group">
+                  <label>Código Interno</label>
+                  <input
+                    type="text"
+                    value={editingRecord.codigo}
+                    onChange={e => setEditingRecord({ ...editingRecord, codigo: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="input-group">
+                <label>Observaciones</label>
+                <textarea
+                  rows="2"
+                  value={editingRecord.observaciones}
+                  onChange={e => setEditingRecord({ ...editingRecord, observaciones: e.target.value })}
+                ></textarea>
+              </div>
+
+              <div className="edit-modal-actions">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setEditingRecord(null)}
+                  disabled={editSaving}
+                >
+                  Cancelar
+                </button>
+                <button type="submit" disabled={editSaving}>
+                  {editSaving ? <div className="loader" style={{ width: 18, height: 18, borderTopColor: '#fff' }}></div> : "Guardar Cambios"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
