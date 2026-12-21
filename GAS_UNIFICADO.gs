@@ -132,7 +132,7 @@ function consultarPorFecha(fechaParam) {
   const tz = Session.getScriptTimeZone();
   const data = sheet.getDataRange().getValues();
   const headers = data[0] || [];
-  const anuladoIndex = headers.indexOf("Anulado") !== -1 ? headers.indexOf("Anulado") : 18;
+  const anuladoIndex = headers.indexOf("Anulado") !== -1 ? headers.indexOf("Anulado") : 12;
   const fechaBuscada = fechaParam.trim();
   const result = [];
 
@@ -157,10 +157,10 @@ function consultarPorFecha(fechaParam) {
 
     if (fechaFormateada === fechaBuscada) {
       let fechaRegistroStr = "";
-      if (row[16] instanceof Date) {
-        fechaRegistroStr = Utilities.formatDate(row[16], tz, "yyyy-MM-dd HH:mm:ss");
-      } else if (row[16] !== undefined && row[16] !== null) {
-        fechaRegistroStr = String(row[16]).trim();
+      if (row[11] instanceof Date) {
+        fechaRegistroStr = Utilities.formatDate(row[11], tz, "yyyy-MM-dd HH:mm:ss");
+      } else if (row[11] !== undefined && row[11] !== null) {
+        fechaRegistroStr = String(row[11]).trim();
       }
 
       result.push({
@@ -172,9 +172,9 @@ function consultarPorFecha(fechaParam) {
         "Es_Cuota": row[4] || "",
         "Medio_Pago": row[5] || "",
         "Valor": row[6] !== undefined && row[6] !== "" ? row[6] : 0,
-        "Saldo": row[13] !== undefined && row[13] !== "" ? row[13] : 0,
-        "Observaciones": row[14] || "",
-        "Codigo": row[15] || "",
+        "Saldo": row[8] !== undefined && row[8] !== "" ? row[8] : 0,
+        "Observaciones": row[9] || "",
+        "Codigo": row[10] || "",
         "Fecha_Registro": fechaRegistroStr
       });
     }
@@ -200,7 +200,7 @@ function consultarPorMiembro(miembroParam) {
   const miembroBuscado = miembroParam.toLowerCase().trim();
   const data = sheet.getDataRange().getValues();
   const headers = data[0] || [];
-  const anuladoIndex = headers.indexOf("Anulado") !== -1 ? headers.indexOf("Anulado") : 18;
+  const anuladoIndex = headers.indexOf("Anulado") !== -1 ? headers.indexOf("Anulado") : 12;
   const result = [];
 
   const hoy = new Date();
@@ -247,10 +247,10 @@ function consultarPorMiembro(miembroParam) {
 }
 
 /**
- * 4. Estructura de pago con comisiones y guardado en Base
+ * 4. Estructura de pago con comisiones y guardado en Base (13 columnas A..M)
  */
 class newData {
-  constructor(fecha, responsable, miembro, correo, concepto, esCuota, valor, formaDePago, saldo, comentario, codigo, idFirebase) {
+  constructor(fecha, responsable, miembro, correo, concepto, esCuota, valor, formaDePago, saldo, comentario, codigo) {
     this.fecha = fecha;
     this.responsable = responsable;
     this.miembro = miembro;
@@ -262,19 +262,22 @@ class newData {
     this.saldo = saldo;
     this.comentario = comentario;
     this.codigo = codigo;
-    this.idFirebase = idFirebase || "";
 
     const com_Tarjeta = 0.9865;
     const com_Pagala = 0.9723;
     const com_PayWay = 0.9864;
 
-    this.efectivo = (formaDePago === "Efectivo") ? this.valor : 0;
-    this.transferencia = (formaDePago === "Transferencia") ? this.valor : 0;
-    this.tarjeta = (formaDePago === "Tarjeta") ? this.valor * com_Tarjeta : 0;
-    this.pagala = (formaDePago === "Pagala") ? this.valor * com_Pagala : 0;
-    this.payway = (formaDePago === "PayWay") ? this.valor * com_PayWay : 0;
-
-    this.total = this.efectivo + this.transferencia + this.tarjeta + this.pagala + this.payway;
+    if (formaDePago === "Efectivo" || formaDePago === "Transferencia") {
+      this.total = this.valor;
+    } else if (formaDePago === "Tarjeta") {
+      this.total = this.valor * com_Tarjeta;
+    } else if (formaDePago === "Pagala") {
+      this.total = this.valor * com_Pagala;
+    } else if (formaDePago === "PayWay") {
+      this.total = this.valor * com_PayWay;
+    } else {
+      this.total = 0;
+    }
   }
 }
 
@@ -288,7 +291,7 @@ function Guardar(objetoData) {
       objetoData.fecha, objetoData.responsable, objetoData.miembro,
       objetoData.correo, objetoData.concepto, objetoData.esCuota,
       objetoData.valor, objetoData.formaDePago, objetoData.saldo,
-      objetoData.observaciones, objetoData.codigo, objetoData.idFirebase
+      objetoData.observaciones, objetoData.codigo
     );
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -298,16 +301,22 @@ function Guardar(objetoData) {
     const fechaRegistro = objetoData.fechaRegistro || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd hh:mm:ss");
 
     hojaBase.appendRow([
-      datos.fecha, datos.responsable, datos.miembro, datos.concepto,
-      datos.esCuota, datos.formaDePago, datos.valor,
-      datos.efectivo, datos.tarjeta, datos.transferencia, datos.pagala, datos.payway,
-      datos.total, datos.saldo, datos.comentario, datos.codigo,
-      fechaRegistro,
-      datos.idFirebase
+      datos.fecha,
+      datos.responsable,
+      datos.miembro,
+      datos.concepto,
+      datos.esCuota,
+      datos.formaDePago,
+      datos.valor,
+      datos.total,
+      datos.saldo,
+      datos.comentario,
+      datos.codigo,
+      fechaRegistro
     ]);
 
-    // Forzar a Google Sheets a mostrar fecha y hora en la columna 17 (Q)
-    hojaBase.getRange(hojaBase.getLastRow(), 17).setNumberFormat("yyyy-mm-dd hh:mm:ss");
+    // Forzar a Google Sheets a mostrar fecha y hora en la columna 12 (L)
+    hojaBase.getRange(hojaBase.getLastRow(), 12).setNumberFormat("yyyy-mm-dd hh:mm:ss");
 
     if ((objetoData.enviarCorreo === true || objetoData.enviarCorreo === "true") && datos.correo && datos.correo.trim() !== "") {
       const hojaMsg = ss.getSheetByName("Mensaje");
@@ -344,8 +353,8 @@ function extraerPrimerNombre(nombreCompleto) {
 }
 
 /**
- * 5. Edita una fila existente en la hoja Base (columnas A..P),
- *    recalculando comisiones y total, sin enviar correo y sin dejar rastro.
+ * 5. Edita una fila existente en la hoja Base (columnas A..K),
+ *    recalculando el total neto con comisión, sin enviar correo y sin dejar rastro.
  */
 function Editar(objetoData) {
   try {
@@ -373,7 +382,7 @@ function Editar(objetoData) {
     }
 
     const tz = Session.getScriptTimeZone();
-    const filaActual = hojaBase.getRange(fila, 1, 1, 18).getValues()[0];
+    const filaActual = hojaBase.getRange(fila, 1, 1, 13).getValues()[0];
 
     // Verificación de seguridad para no sobrescribir otra fila
     const original = objetoData.original || {};
@@ -389,10 +398,10 @@ function Editar(objetoData) {
       : "";
 
     let fechaRegistroActual = "";
-    if (filaActual[16] instanceof Date) {
-      fechaRegistroActual = Utilities.formatDate(filaActual[16], tz, "yyyy-MM-dd HH:mm:ss");
-    } else if (filaActual[16] !== undefined && filaActual[16] !== null) {
-      fechaRegistroActual = String(filaActual[16]).trim();
+    if (filaActual[11] instanceof Date) {
+      fechaRegistroActual = Utilities.formatDate(filaActual[11], tz, "yyyy-MM-dd HH:mm:ss");
+    } else if (filaActual[11] !== undefined && filaActual[11] !== null) {
+      fechaRegistroActual = String(filaActual[11]).trim();
     }
 
     const origFecha = original.fecha ? String(original.fecha).split("T")[0].split(" ")[0].trim() : "";
@@ -423,12 +432,11 @@ function Editar(objetoData) {
       objetoData.formaDePago,
       saldoVal,
       objetoData.observaciones,
-      objetoData.codigo,
-      ""
+      objetoData.codigo
     );
 
-    // Sobrescribir únicamente columnas A..P (1..16), preservando Q (Fecha Registro), R (idFirebase) y S (Anulado)
-    hojaBase.getRange(fila, 1, 1, 16).setValues([[
+    // Sobrescribir únicamente columnas A..K (1..11), preservando L (Fecha Registro) y M (Anulado)
+    hojaBase.getRange(fila, 1, 1, 11).setValues([[
       datos.fecha,
       datos.responsable,
       datos.miembro,
@@ -436,11 +444,6 @@ function Editar(objetoData) {
       datos.esCuota,
       datos.formaDePago,
       datos.valor,
-      datos.efectivo,
-      datos.tarjeta,
-      datos.transferencia,
-      datos.pagala,
-      datos.payway,
       datos.total,
       datos.saldo,
       datos.comentario,
