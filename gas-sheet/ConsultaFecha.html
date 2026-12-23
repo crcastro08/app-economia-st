@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; padding: 20px; background-color: #f4f7f6; font-size: 14px; }
+    .container { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+    h2 { color: #2e7d32; margin-top: 0; border-bottom: 2px solid #2e7d32; padding-bottom: 10px; }
+    
+    label { display: block; margin-top: 10px; font-weight: bold; }
+    input[type="date"], input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      margin-top: 4px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      box-sizing: border-box;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    #fechaInput {
+      width: auto;
+      padding: 10px;
+      margin-top: 5px;
+      border: 2px solid #2e7d32;
+      background-color: #fffdec;
+      font-size: 15px;
+    }
+    
+    button.btn-buscar { padding: 10px 20px; background-color: #2e7d32; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 15px; font-weight: bold; }
+    button.btn-buscar:hover { background-color: #1b5e20; }
+    button.btn-buscar:disabled { background-color: #a5d6a7; cursor: not-allowed; }
+    
+    button.btn-editar { padding: 6px 10px; background-color: #1976d2; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: bold; }
+    button.btn-editar:hover { background-color: #1565c0; }
+
+    button.btn-borrar { padding: 6px 10px; background-color: #d32f2f; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: bold; }
+    button.btn-borrar:hover { background-color: #b71c1c; }
+
+    .acciones-cell {
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    /* Estilos de la Tabla */
+    .table-container { margin-top: 20px; max-height: 430px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { background-color: #2e7d32; color: white; padding: 10px; text-align: left; position: sticky; top: 0; }
+    td { padding: 8px 10px; border-bottom: 1px solid #ddd; }
+    tr:nth-child(even) { background-color: #f9f9f9; }
+    tr:hover { background-color: #f1f8f1; }
+    
+    .valor-col { font-weight: bold; text-align: right; white-space: nowrap; }
+    .empty-msg { text-align: center; padding: 20px; color: #666; font-style: italic; }
+
+    /* Estilo para el link del manual */
+    .link-manual { 
+      display: block; 
+      text-align: right; 
+      margin-bottom: 5px; 
+      font-size: 13px; 
+      color: #2e7d32; 
+      text-decoration: none; 
+      font-weight: bold; 
+    }
+    .link-manual:hover { 
+      text-decoration: underline; 
+      color: #1b5e20; 
+    }
+
+    /* Modal de Edición */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+      padding: 15px;
+    }
+    .modal-overlay.open {
+      display: flex;
+    }
+    .modal-box {
+      background: #fff;
+      width: 100%;
+      max-width: 560px;
+      max-height: 92vh;
+      overflow-y: auto;
+      border-radius: 8px;
+      padding: 20px 24px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #2e7d32;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .modal-header h3 {
+      margin: 0;
+      color: #2e7d32;
+      font-size: 18px;
+    }
+    .btn-cerrar-x {
+      background: transparent;
+      border: none;
+      font-size: 22px;
+      cursor: pointer;
+      color: #666;
+      padding: 0 6px;
+      line-height: 1;
+    }
+    .btn-cerrar-x:hover { color: #000; }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .modal-note {
+      font-size: 12px;
+      color: #555;
+      background: #f1f8f1;
+      border-left: 3px solid #2e7d32;
+      padding: 6px 10px;
+      margin-bottom: 10px;
+      border-radius: 3px;
+    }
+    .modal-error {
+      display: none;
+      background: #ffebee;
+      color: #c62828;
+      border: 1px solid #ef9a9a;
+      border-radius: 4px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    button.btn-cancelar {
+      padding: 9px 16px;
+      background-color: #e0e0e0;
+      color: #333;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: bold;
+    }
+    button.btn-cancelar:hover { background-color: #d5d5d5; }
+    button.btn-guardar {
+      padding: 9px 18px;
+      background-color: #2e7d32;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: bold;
+    }
+    button.btn-guardar:hover { background-color: #1b5e20; }
+    button.btn-guardar:disabled { background-color: #a5d6a7; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <a href="https://sites.google.com/view/manualgestionborradoregistros/home" target="_blank" class="link-manual">
+    📖 Ver Manual de Uso
+  </a>
+  <h2>Gestión de Registros por Fecha</h2>
+  
+  <label>Seleccione una Fecha de Registro:</label>
+  <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 15px;">
+    <input type="date" id="fechaInput">
+    <button class="btn-buscar" id="btnBuscar" onclick="buscarPorFecha()">Buscar Registros</button>
+  </div>
+
+  <div class="table-container">
+    <table id="tablaResultados">
+      <thead>
+        <tr>
+          <th>Fila</th>
+          <th>Fecha</th>
+          <th>Miembro</th>
+          <th>Concepto</th>
+          <th>Medio Pago</th>
+          <th style="text-align: right;">Valor</th>
+          <th style="text-align: center;">Acción</th>
+        </tr>
+      </thead>
+      <tbody id="cuerpoTabla">
+        <tr><td colspan="7" class="empty-msg">Seleccione una fecha y presione Buscar Registros</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal de Edición -->
+<div id="modalEditar" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="tituloModalEditar">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="tituloModalEditar">Editar Registro</h3>
+      <button type="button" class="btn-cerrar-x" onclick="cerrarModalEditar()" title="Cerrar">&times;</button>
+    </div>
+
+    <div class="modal-note">
+      Los cambios sobrescriben la fila original y recalculan comisiones y total automáticamente, sin enviar correo.
+    </div>
+
+    <div id="modalError" class="modal-error"></div>
+
+    <form id="formEditar" onsubmit="guardarEdicion(event)">
+      <div class="form-row">
+        <div>
+          <label for="editFecha">Fecha:</label>
+          <input type="date" id="editFecha" required>
+        </div>
+        <div>
+          <label for="editResponsable">Responsable:</label>
+          <select id="editResponsable" required></select>
+        </div>
+      </div>
+
+      <div>
+        <label for="editMiembro">Miembro:</label>
+        <input type="text" id="editMiembro" list="editListaMiembros" onchange="alCambiarMiembro()" required>
+        <datalist id="editListaMiembros"></datalist>
+      </div>
+
+      <div class="form-row">
+        <div>
+          <label for="editConcepto">Concepto:</label>
+          <select id="editConcepto" onchange="alCambiarConcepto()" required></select>
+        </div>
+        <div>
+          <label for="editEsCuota">Es Cuota:</label>
+          <input type="text" id="editEsCuota">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div>
+          <label for="editValor">Valor ($):</label>
+          <input type="number" step="0.01" id="editValor" required>
+        </div>
+        <div>
+          <label for="editFormaPago">Forma de Pago:</label>
+          <select id="editFormaPago"></select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div>
+          <label for="editSaldo">Saldo:</label>
+          <input type="number" step="0.01" id="editSaldo">
+        </div>
+        <div>
+          <label for="editCodigo">Código Interno:</label>
+          <input type="text" id="editCodigo">
+        </div>
+      </div>
+
+      <div>
+        <label for="editObservaciones">Observaciones:</label>
+        <textarea id="editObservaciones" rows="2"></textarea>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-cancelar" id="btnCancelarEdit" onclick="cerrarModalEditar()">Cancelar</button>
+        <button type="submit" class="btn-guardar" id="btnGuardarEdit">Guardar Cambios</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const FORMAS_PAGO_BASE = ["Efectivo", "Tarjeta", "Transferencia", "Pagala", "PayWay", "Especies"];
+  let registrosActuales = [];
+  let registroEditando = null;
+  let catalogo = {
+    responsables: [],
+    conceptos: [],
+    miembros: []
+  };
+
+  function escapeHtml(valor) {
+    return String(valor === undefined || valor === null ? "" : valor)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  window.onload = function() {
+    const hoy = new Date();
+    const anio = hoy.getFullYear();
+    const mes = String(hoy.getMonth() + 1).padStart(2, '0');
+    const dia = String(hoy.getDate()).padStart(2, '0');
+    document.getElementById('fechaInput').value = `${anio}-${mes}-${dia}`;
+
+    google.script.run
+      .withSuccessHandler(datos => {
+        if (!datos) return;
+        catalogo.responsables = datos.responsables || [];
+        catalogo.conceptos = datos.conceptos || [];
+        catalogo.miembros = datos.miembros || [];
+
+        const datalist = document.getElementById('editListaMiembros');
+        datalist.innerHTML = "";
+        const nombresUnicos = Array.from(
+          new Set(catalogo.miembros.map(m => m.nombre).filter(Boolean))
+        ).sort((a, b) => a.localeCompare(b, 'es'));
+
+        nombresUnicos.forEach(nombre => {
+          const opt = document.createElement('option');
+          opt.value = nombre;
+          datalist.appendChild(opt);
+        });
+      })
+      .obtenerDatosIniciales();
+  };
+
+  function buscarPorFecha() {
+    const fechaVal = document.getElementById('fechaInput').value;
+    const btn = document.getElementById('btnBuscar');
+    const tbody = document.getElementById('cuerpoTabla');
+    
+    if (!fechaVal) {
+      alert("Por favor, seleccione una fecha válida.");
+      return;
+    }
+
+    btn.disabled = true;
+    btn.innerText = "Buscando...";
+    tbody.innerHTML = '<tr><td colspan="7" class="empty-msg">Buscando registros...</td></tr>';
+
+    google.script.run
+      .withSuccessHandler(respuesta => {
+        btn.disabled = false;
+        btn.innerText = "Buscar Registros";
+        
+        if (respuesta.error) {
+          tbody.innerHTML = `<tr><td colspan="7" class="empty-msg" style="color:red;">Error: ${escapeHtml(respuesta.error)}</td></tr>`;
+          return;
+        }
+
+        const datos = respuesta.datos || [];
+        registrosActuales = datos;
+        tbody.innerHTML = ""; 
+        
+        if (datos.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" class="empty-msg">No se encontraron registros para esta fecha.</td></tr>';
+        } else {
+          datos.forEach((fila, idx) => {
+            const tr = document.createElement('tr');
+            const valorFormat = "$" + (parseFloat(fila.valor) || 0).toFixed(2);
+
+            tr.innerHTML = `
+              <td style="color:#888; font-size:12px;">#${escapeHtml(fila.filaReal)}</td>
+              <td>${escapeHtml(fila.fecha)}</td>
+              <td>${escapeHtml(fila.miembro)}</td>
+              <td>${escapeHtml(fila.concepto)}</td>
+              <td>${escapeHtml(fila.formaDePago)}</td>
+              <td class="valor-col">${valorFormat}</td>
+              <td>
+                <div class="acciones-cell">
+                  <button type="button" class="btn-editar" onclick="abrirModalEditar(${idx})">Editar</button>
+                  <button type="button" class="btn-borrar" onclick="confirmarBorrado(${idx})">Borrar</button>
+                </div>
+              </td>
+            `;
+            tbody.appendChild(tr);
+          });
+        }
+      })
+      .withFailureHandler(error => {
+        btn.disabled = false;
+        btn.innerText = "Buscar Registros";
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-msg" style="color:red;">Error de conexión: ${escapeHtml(error.message)}</td></tr>`;
+      })
+      .obtenerDatosPorFecha(fechaVal);
+  }
+
+  function llenarSelectConFallback(selectId, opciones, valorActual, placeholder) {
+    const select = document.getElementById(selectId);
+    select.innerHTML = "";
+
+    if (placeholder) {
+      const optPlaceholder = document.createElement('option');
+      optPlaceholder.value = "";
+      optPlaceholder.textContent = placeholder;
+      select.appendChild(optPlaceholder);
+    }
+
+    const lista = opciones.slice();
+    if (valorActual && !lista.includes(valorActual)) {
+      lista.unshift(valorActual);
+    }
+
+    lista.forEach(valor => {
+      const opt = document.createElement('option');
+      opt.value = valor;
+      opt.textContent = valor;
+      select.appendChild(opt);
+    });
+
+    select.value = valorActual || "";
+  }
+
+  function abrirModalEditar(idx) {
+    const fila = registrosActuales[idx];
+    if (!fila) return;
+
+    registroEditando = fila;
+    document.getElementById('tituloModalEditar').textContent = `Editar Registro #${fila.filaReal}`;
+    ocultarErrorModal();
+
+    document.getElementById('editFecha').value = fila.fechaISO || "";
+    llenarSelectConFallback('editResponsable', catalogo.responsables, fila.responsable, "Seleccione...");
+    document.getElementById('editMiembro').value = fila.miembro || "";
+    llenarSelectConFallback(
+      'editConcepto',
+      catalogo.conceptos.map(c => c.concepto),
+      fila.concepto,
+      "Seleccione..."
+    );
+    document.getElementById('editEsCuota').value = fila.esCuota || "";
+    document.getElementById('editValor').value = fila.valor !== undefined && fila.valor !== "" ? fila.valor : 0;
+    llenarSelectConFallback('editFormaPago', FORMAS_PAGO_BASE, fila.formaDePago || "Efectivo", "");
+    document.getElementById('editSaldo').value = fila.saldo !== undefined && fila.saldo !== "" ? fila.saldo : 0;
+    document.getElementById('editCodigo').value = fila.codigo || "";
+    document.getElementById('editObservaciones').value = fila.observaciones || "";
+
+    document.getElementById('modalEditar').classList.add('open');
+  }
+
+  function cerrarModalEditar() {
+    document.getElementById('modalEditar').classList.remove('open');
+    registroEditando = null;
+    ocultarErrorModal();
+  }
+
+  function mostrarErrorModal(msg) {
+    const el = document.getElementById('modalError');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function ocultarErrorModal() {
+    const el = document.getElementById('modalError');
+    el.textContent = "";
+    el.style.display = 'none';
+  }
+
+  function alCambiarConcepto() {
+    const nombreConcepto = document.getElementById('editConcepto').value;
+    const conc = catalogo.conceptos.find(c => c.concepto === nombreConcepto);
+    if (!conc) return;
+
+    const esCuota = conc.esCuota ? conc.esCuota.toLowerCase() : "";
+    document.getElementById('editEsCuota').value = esCuota;
+
+    if (esCuota === "si") {
+      const nombreMiembro = document.getElementById('editMiembro').value.trim();
+      const miem = catalogo.miembros.find(m => m.nombre === nombreMiembro);
+      if (miem && miem.codigoRef) {
+        document.getElementById('editCodigo').value = miem.codigoRef;
+      }
+    } else if (conc.codigoAux !== undefined) {
+      document.getElementById('editCodigo').value = conc.codigoAux;
+    }
+  }
+
+  function alCambiarMiembro() {
+    const esCuota = document.getElementById('editEsCuota').value.trim().toLowerCase();
+    if (esCuota === "si") {
+      const nombreMiembro = document.getElementById('editMiembro').value.trim();
+      const miem = catalogo.miembros.find(m => m.nombre === nombreMiembro);
+      if (miem && miem.codigoRef) {
+        document.getElementById('editCodigo').value = miem.codigoRef;
+      }
+    }
+  }
+
+  function guardarEdicion(event) {
+    event.preventDefault();
+    if (!registroEditando) return;
+
+    const responsable = document.getElementById('editResponsable').value.trim();
+    const miembro = document.getElementById('editMiembro').value.trim();
+
+    if (!responsable) {
+      mostrarErrorModal("Debe seleccionar un responsable.");
+      return;
+    }
+    if (!miembro) {
+      mostrarErrorModal("Debe indicar un miembro.");
+      return;
+    }
+
+    const payload = {
+      fila: registroEditando.filaReal,
+      fecha: document.getElementById('editFecha').value,
+      responsable: responsable,
+      miembro: miembro,
+      concepto: document.getElementById('editConcepto').value,
+      esCuota: document.getElementById('editEsCuota').value.trim(),
+      valor: document.getElementById('editValor').value,
+      formaDePago: document.getElementById('editFormaPago').value,
+      saldo: document.getElementById('editSaldo').value,
+      codigo: document.getElementById('editCodigo').value.trim(),
+      observaciones: document.getElementById('editObservaciones').value,
+      original: {
+        fecha: registroEditando.fechaISO || "",
+        miembro: registroEditando.miembro || "",
+        fechaRegistro: registroEditando.fechaRegistro || ""
+      }
+    };
+
+    const btnGuardar = document.getElementById('btnGuardarEdit');
+    const btnCancelar = document.getElementById('btnCancelarEdit');
+    btnGuardar.disabled = true;
+    btnCancelar.disabled = true;
+    btnGuardar.textContent = "Guardando...";
+    ocultarErrorModal();
+
+    google.script.run
+      .withSuccessHandler(respuesta => {
+        btnGuardar.disabled = false;
+        btnCancelar.disabled = false;
+        btnGuardar.textContent = "Guardar Cambios";
+
+        if (respuesta && respuesta.ok) {
+          cerrarModalEditar();
+          alert(respuesta.message || "Registro actualizado correctamente.");
+          buscarPorFecha();
+        } else {
+          mostrarErrorModal((respuesta && respuesta.error) || "No se pudo actualizar el registro.");
+        }
+      })
+      .withFailureHandler(error => {
+        btnGuardar.disabled = false;
+        btnCancelar.disabled = false;
+        btnGuardar.textContent = "Guardar Cambios";
+        mostrarErrorModal("Error de conexión: " + error.message);
+      })
+      .Editar(payload);
+  }
+
+  function confirmarBorrado(idx) {
+    const fila = registrosActuales[idx];
+    if (!fila) return;
+
+    const confirmacion = confirm(`⚠️ ADVERTENCIA:\n\n¿Estás completamente seguro de que deseas anular permanentemente el registro de ${fila.miembro}?\n\nEsta acción anulara el registro #${fila.filaReal} de la hoja Base y no se puede deshacer.`);
+    
+    if (confirmacion) {
+      const tbody = document.getElementById('cuerpoTabla');
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-msg" style="color:#d32f2f; font-weight:bold;">Anulando registro... por favor espere.</td></tr>`;
+      
+      google.script.run
+        .withSuccessHandler(respuesta => {
+          alert(respuesta.mensaje);
+          buscarPorFecha(); 
+        })
+        .withFailureHandler(error => {
+          alert("Error al intentar borrar: " + error.message);
+          buscarPorFecha();
+        })
+        .eliminarRegistro(fila.filaReal);
+    }
+  }
+</script>
+</body>
+</html>

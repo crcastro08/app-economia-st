@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html class="light">
+<head>
+    <meta charset="utf-8">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .font-headline { font-family: 'Manrope', sans-serif; }
+    </style>
+</head>
+<body class="p-6">
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-10 text-center">
+            <h1 class="font-headline text-4xl font-extrabold text-slate-900 mb-2">Arquitectura de Organización</h1>
+            <p class="text-slate-500 text-lg">Panel de control de grupos, instructores y estados financieros</p>
+        </header>
+
+        <div class="space-y-16">
+            <? 
+            const grupos = getDatosAgrupados(); 
+            if (grupos.length === 0) { ?>
+                <div class="bg-white p-10 rounded-xl shadow text-center">
+                    <p class="text-slate-400 text-lg">No se encontraron datos. Verifica tus filtros.</p>
+                </div>
+            <? } else {
+               const accentColors = ['border-blue-600', 'border-indigo-600', 'border-emerald-600'];
+               for (let i = 0; i < grupos.length; i++) { 
+                   const grupo = grupos[i];
+                   const accentColor = accentColors[i % accentColors.length];
+            ?>
+            <section class="animate-in fade-in duration-500 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="flex items-center justify-between p-6 border-b border-slate-100 bg-slate-50">
+                    <h2 class="font-headline text-2xl font-bold text-slate-800 border-l-4 <?= accentColor ?> pl-4">
+                        <?= grupo.nombre ?>
+                    </h2>
+                    <span class="bg-white text-slate-700 px-3 py-1 rounded border border-slate-200 text-xs font-bold tracking-widest uppercase">Activo</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-0 border-b border-slate-100">
+                    <div class="p-6 border-r border-slate-100 flex flex-col justify-between">
+                        <div>
+                            <span class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest block mb-1">Instructor 1</span>
+                            <h3 class="font-headline text-xl font-bold text-slate-900 mb-4"><?= grupo.instructor1 || "No asignado" ?></h3>
+                        </div>
+                        <a href="https://mail.google.com/mail/?view=cm&fs=1&to=<?= grupo.correoInst1 ?>&cc=<?= grupo.correoInst2 ?>&su=<?!= grupo.asuntoEncoded ?>&body=<?!= grupo.cuerpoEncoded ?>" 
+                           target="_blank" 
+                           class="inline-flex items-center text-sm font-semibold text-blue-600 hover:text-blue-800 transition-colors w-fit">
+                            <span class="material-symbols-outlined text-base mr-1">mail</span> Contactar (<?= grupo.correoInst1 === '#' ? 'Correo no encontrado' : 'Abrir en Gmail' ?>)
+                        </a>
+                    </div>
+
+                    <div class="p-6 flex flex-col justify-between">
+                        <div>
+                            <span class="text-[10px] font-bold text-emerald-500 uppercase tracking-widest block mb-1">Instructor 2</span>
+                            <h3 class="font-headline text-xl font-bold text-slate-900 mb-4"><?= grupo.instructor2 || "No asignado" ?></h3>
+                        </div>
+                        <a href="https://mail.google.com/mail/?view=cm&fs=1&to=<?= grupo.correoInst2 ?>&cc=<?= grupo.correoInst1 ?>&su=<?!= grupo.asuntoEncoded ?>&body=<?!= grupo.cuerpoEncoded ?>" 
+                           target="_blank" 
+                           class="inline-flex items-center text-sm font-semibold text-blue-600 hover:text-blue-800 transition-colors w-fit">
+                            <span class="material-symbols-outlined text-base mr-1">mail</span> Contactar (<?= grupo.correoInst2 === '#' ? 'Correo no encontrado' : 'Abrir en Gmail' ?>)
+                        </a>
+                    </div>
+                </div>
+
+                <div class="p-6 bg-slate-50/50">
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Miembros del Grupo y Saldos</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <? for (let j = 0; j < grupo.miembros.length; j++) { 
+                             const miembro = grupo.miembros[j];
+                        ?>
+                        <div class="bg-white p-4 rounded-lg border border-slate-200 shadow-sm hover:border-slate-300 transition-colors">
+                            <p class="font-semibold text-slate-800 text-sm truncate" title="<?= miembro.nombre ?>"><?= miembro.nombre ?></p>
+                            <div class="flex items-center mt-2">
+                                <span class="text-[10px] text-slate-400 mr-2">Saldo Actual:</span>
+                                <span class="text-xs font-bold <?= miembro.saldo < 0 ? 'text-red-500' : 'text-blue-600' ?>">
+                                    $<?= !isNaN(miembro.saldo) ? Number(miembro.saldo).toFixed(2) : '0.00' ?>
+                                </span>
+                            </div>
+                        </div>
+                        <? } ?>
+                    </div>
+                </div>
+            </section>
+            <? } } ?>
+        </div>
+
+        <footer class="mt-12 mb-6 text-center">
+            <button onclick="google.script.host.close()" class="bg-slate-800 hover:bg-slate-700 text-white px-8 py-3 rounded-lg text-sm font-bold transition-all shadow-md">
+                Cerrar Panel
+            </button>
+        </footer>
+    </div>
+</body>
+</html>

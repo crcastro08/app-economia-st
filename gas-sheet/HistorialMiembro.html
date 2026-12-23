@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; padding: 20px; background-color: #f4f7f6; font-size: 14px; }
+    .container { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+    h2 { color: #2e7d32; margin-top: 0; border-bottom: 2px solid #2e7d32; padding-bottom: 10px; }
+    
+    label { display: block; margin-top: 10px; font-weight: bold; }
+    input[list] { width: 100%; padding: 10px; margin-top: 5px; border: 2px solid #2e7d32; border-radius: 4px; background-color: #fffdec; font-size: 15px; box-sizing: border-box; }
+    button { margin-top: 15px; padding: 10px 20px; background-color: #2e7d32; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 15px; font-weight: bold; }
+    button:hover { background-color: #1b5e20; }
+    button:disabled { background-color: #ccc; cursor: not-allowed; }
+    
+    /* Mensaje de 12 meses */
+    .alerta-info { background-color: #e8f5e9; color: #1b5e20; padding: 10px; border-left: 5px solid #2e7d32; margin-top: 20px; font-weight: bold; border-radius: 4px; }
+    
+    /* Estilos de la Tabla */
+    .table-container { margin-top: 15px; max-height: 350px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { background-color: #2e7d32; color: white; padding: 10px; text-align: left; position: sticky; top: 0; }
+    td { padding: 8px 10px; border-bottom: 1px solid #ddd; }
+    tr:nth-child(even) { background-color: #f9f9f9; }
+    tr:hover { background-color: #f1f8f1; }
+    
+    .valor-col { font-weight: bold; text-align: right; }
+    .empty-msg { text-align: center; padding: 20px; color: #666; font-style: italic; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>Consulta de Movimientos</h2>
+  
+  <label>Buscar Miembro:</label>
+  <div style="display: flex; gap: 10px; align-items: center;">
+    <input list="listaMiembros" id="miembroInput" placeholder="Escriba para filtrar nombre o apellido...">
+    <datalist id="listaMiembros"></datalist>
+    <button id="btnBuscar" onclick="buscarHistorial()">Buscar</button>
+  </div>
+
+  <div class="alerta-info">
+    ℹ️ Esta información corresponde únicamente a los registros de los últimos 12 meses.
+  </div>
+
+  <div class="table-container">
+    <table id="tablaResultados">
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Miembro</th>
+          <th>Concepto</th>
+          <th style="text-align: right;">Valor</th>
+        </tr>
+      </thead>
+      <tbody id="cuerpoTabla">
+        <tr><td colspan="4" class="empty-msg">Seleccione un miembro y presione Buscar</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  // Al cargar la ventana, traemos los nombres para el buscador
+  window.onload = function() {
+    google.script.run
+      .withSuccessHandler(nombres => {
+        const datalist = document.getElementById('listaMiembros');
+        nombres.forEach(nombre => {
+          let option = document.createElement('option');
+          option.value = nombre;
+          datalist.appendChild(option);
+        });
+      })
+      .obtenerListaMiembrosHistorial();
+  };
+
+  function buscarHistorial() {
+    const miembroVal = document.getElementById('miembroInput').value;
+    const btn = document.getElementById('btnBuscar');
+    const tbody = document.getElementById('cuerpoTabla');
+    
+    if (!miembroVal) {
+      alert("Por favor, escriba o seleccione un miembro.");
+      return;
+    }
+
+    // Estado de carga
+    btn.disabled = true;
+    btn.innerText = "Buscando...";
+    tbody.innerHTML = '<tr><td colspan="4" class="empty-msg">Buscando registros...</td></tr>';
+
+    google.script.run
+      .withSuccessHandler(respuesta => {
+        btn.disabled = false;
+        btn.innerText = "Buscar";
+        
+        if (respuesta.error) {
+          tbody.innerHTML = `<tr><td colspan="4" class="empty-msg" style="color:red;">Error: ${respuesta.error}</td></tr>`;
+          return;
+        }
+
+        const datos = respuesta.datos;
+        tbody.innerHTML = ""; // Limpiamos la tabla
+        
+        if (datos.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" class="empty-msg">No se encontraron registros en los últimos 12 meses para este miembro.</td></tr>';
+        } else {
+          // Llenamos la tabla con los resultados
+          let totalSuma = 0;
+          
+          datos.forEach(fila => {
+            let tr = document.createElement('tr');
+            
+            // Damos formato de moneda al valor
+            let valorNum = parseFloat(fila.valor) || 0;
+            totalSuma += valorNum;
+            let valorFormat = "$" + valorNum.toFixed(2);
+
+            tr.innerHTML = `
+              <td>${fila.fecha}</td>
+              <td>${fila.miembro}</td>
+              <td>${fila.concepto}</td>
+              <td class="valor-col">${valorFormat}</td>
+            `;
+            tbody.appendChild(tr);
+          });
+          
+          // Opcional: Agregar una fila de Total al final
+          let trTotal = document.createElement('tr');
+          trTotal.style.backgroundColor = "#e8f5e9";
+          trTotal.innerHTML = `
+            <td colspan="3" style="text-align: right; font-weight: bold;">TOTAL 12 MESES:</td>
+            <td class="valor-col" style="color: #2e7d32;">$${totalSuma.toFixed(2)}</td>
+          `;
+          tbody.appendChild(trTotal);
+        }
+      })
+      .withFailureHandler(error => {
+        btn.disabled = false;
+        btn.innerText = "Buscar";
+        tbody.innerHTML = `<tr><td colspan="4" class="empty-msg" style="color:red;">Error de conexión: ${error.message}</td></tr>`;
+      })
+      .obtenerDatosHistorial(miembroVal);
+  }
+</script>
+</body>
+</html>

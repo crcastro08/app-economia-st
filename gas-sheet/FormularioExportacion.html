@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      body { font-family: sans-serif; padding: 20px; line-height: 1.6; }
+      input { width: 100%; padding: 8px; margin: 10px 0; border: 1px solid #ccc; border-radius: 4px; }
+      button { background-color: #4CAF50; color: white; padding: 10px 15px; border: none; cursor: pointer; width: 100%; border-radius: 4px; }
+      button:hover { background-color: #45a049; }
+      #mensaje { margin-top: 15px; font-size: 0.9em; color: #555; }
+    </style>
+  </head>
+  <body>
+    <label>Desde:</label>
+    <input type="date" id="fechaInicio">
+    
+    <label>Hasta:</label>
+    <input type="date" id="fechaFin">
+    
+    <button onclick="enviar()">Exportar Datos</button>
+    
+    <div id="mensaje"></div>
+
+    <script>
+  function enviar() {
+    const btn = document.querySelector('button');
+    const msg = document.getElementById('mensaje');
+    const f1 = document.getElementById('fechaInicio').value;
+    const f2 = document.getElementById('fechaFin').value;
+
+    if(!f1 || !f2) {
+      msg.innerHTML = "Por favor selecciona ambas fechas.";
+      return;
+    }
+
+    btn.disabled = true;
+    msg.innerHTML = "Generando archivo, por favor espera...";
+
+    google.script.run
+      .withSuccessHandler(function(url) {
+        msg.innerHTML = "¡Exportación finalizada! Abriendo archivo...";
+        btn.disabled = false;
+        
+        // Abrir la nueva hoja en una pestaña nueva
+        window.open(url, '_blank');
+        
+        // Opcional: Cerrar el diálogo después de 2 segundos
+        setTimeout(() => {
+          google.script.host.close();
+        }, 2000);
+      })
+      .withFailureHandler(function(err) {
+        msg.innerHTML = "Error: " + err.message;
+        btn.disabled = false;
+      })
+      .procesarExportacion(f1, f2);
+  }
+</script>
+  </body>
+</html>

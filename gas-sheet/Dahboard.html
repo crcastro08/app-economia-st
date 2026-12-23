@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html class="light" lang="es">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>Dashboard Economia</title>
+  
+  <link href="https://fonts.googleapis.com" rel="preconnect"/>
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700;800;900&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#0050d4", "secondary": "#006947", "tertiary": "#815100", "error": "#b31b25",
+            "surface-container-lowest": "#ffffff", "surface": "#f5f7f9", "on-surface": "#2c2f31",
+            "on-surface-variant": "#595c5e", "outline-variant": "#abadaf", "surface-container-low": "#eef1f3",
+          },
+          fontFamily: { "headline": ["Manrope"], "body": ["Inter"] },
+        },
+      },
+    }
+  </script>
+  <style>
+    .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+    body { font-family: 'Inter', sans-serif; background-color: #f5f7f9; color: #2c2f31; }
+    h1, h2, h3, .font-headline { font-family: 'Manrope', sans-serif; }
+    #loader { position: fixed; inset: 0; background: rgba(255,255,255,0.8); z-index: 9999; display: flex; justify-content: center; align-items: center; font-size: 1.5rem; font-weight: bold; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface">
+
+  <div id="loader">Cargando datos...</div>
+
+  <main class="min-h-screen">
+    <header class="sticky top-0 z-40 flex justify-between items-center w-full px-8 py-4 max-w-[1920px] mx-auto bg-[#f5f7f9]">
+      <div class="flex items-center gap-8">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-white">
+            <span class="material-symbols-outlined">insights</span>
+          </div>
+          <span class="text-xl font-black font-headline">Filtros</span>
+        </div>
+        
+        <div class="flex items-center gap-4">
+          
+          <div class="relative group">
+            <button class="flex items-center gap-2 px-6 py-2.5 bg-surface-container-lowest rounded-full text-sm font-semibold text-on-surface shadow-sm border border-outline-variant/10">
+              <span class="material-symbols-outlined text-sm text-primary">calendar_today</span>
+              <span id="current-filter-label">Año Actual</span>
+              <span class="material-symbols-outlined text-lg">expand_more</span>
+            </button>
+            <div id="filter-menu" class="absolute top-full left-0 mt-2 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 border border-outline-variant/10 cursor-pointer">
+            </div>
+          </div>
+
+          <div class="relative group">
+            <button class="flex items-center gap-2 px-6 py-2.5 bg-surface-container-lowest rounded-full text-sm font-semibold text-on-surface shadow-sm border border-outline-variant/10">
+              <span class="material-symbols-outlined text-sm text-primary">tag</span>
+              <span id="current-codigo-label">Todos los Códigos</span>
+              <span class="material-symbols-outlined text-lg">expand_more</span>
+            </button>
+            <div id="codigo-menu" class="absolute top-full left-0 mt-2 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 border border-outline-variant/10 cursor-pointer max-h-64 overflow-y-auto">
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </header>
+
+    <div class="p-8 space-y-8 max-w-[1600px] mx-auto">
+      
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <p class="text-sm font-semibold text-primary uppercase tracking-widest mb-2">Resumen de Ingresos</p>
+          <h1 class="text-4xl font-extrabold font-headline text-on-surface tracking-tight">Secretaría Economía ST</h1>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+        
+        <div class="lg:col-span-3 bg-surface-container-lowest rounded-xl p-8 shadow-sm relative overflow-hidden flex flex-col">
+          <div class="flex justify-between items-start mb-4">
+            <div>
+              <h3 class="text-xl font-bold font-headline mb-1">Evolución Acumulada por Categoría</h3>
+              <p class="text-sm text-on-surface-variant">Suma progresiva independiente para cada concepto en el periodo seleccionado</p>
+            </div>
+          </div>
+          <div class="flex-grow w-full relative min-h-[400px]">
+            <canvas id="mainChart"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-1 flex flex-col gap-8">
+          
+          <div class="bg-primary text-white rounded-xl p-6 flex flex-col justify-between shadow-xl relative overflow-hidden">
+            <div class="absolute -right-12 -top-12 w-48 h-48 bg-white/10 rounded-full blur-3xl"></div>
+            <div class="relative z-10">
+              <span class="material-symbols-outlined text-3xl mb-4">auto_awesome</span>
+              <h3 class="text-lg font-bold font-headline mb-1">Total</h3>
+              <p class="text-blue-200 text-xs font-medium mb-4">Ingresos del periodo elegido</p>
+            </div>
+            <div class="relative z-10">
+              <div id="grand-total" class="text-4xl font-black font-headline tracking-tighter leading-none">$0</div>
+            </div>
+          </div>
+
+          <div class="bg-surface-container-lowest rounded-xl p-6 shadow-sm flex flex-col items-center justify-between flex-grow">
+            <div class="w-full flex justify-between items-start mb-6">
+              <h3 class="text-[15px] leading-tight font-bold font-headline">Cumplimiento de Membresía y Primer Nivel</h3>
+              <span class="material-symbols-outlined text-primary text-xl">verified</span>
+            </div>
+            
+            <div class="relative w-48 h-24 mb-6 overflow-hidden flex-shrink-0">
+              <div class="absolute top-0 left-0 w-48 h-48 border-[12px] border-surface-container-low rounded-full"></div>
+              <div id="gauge-fill" class="absolute top-0 left-0 w-48 h-48 border-[12px] border-transparent border-t-primary border-r-primary rounded-full transition-transform duration-700" style="transform: rotate(-135deg);"></div>
+              <div class="absolute bottom-0 left-0 w-full text-center">
+                <span id="gauge-percent" class="text-3xl font-black font-headline">0%</span>
+              </div>
+            </div>
+
+            <div class="w-full space-y-3 mt-auto">
+              <div class="flex justify-between text-xs">
+                <span class="text-on-surface-variant font-medium">Target Mes Actual</span>
+                <span id="gauge-target" class="font-bold">Cargando...</span>
+              </div>
+              <div class="flex justify-between text-xs">
+                <span class="text-on-surface-variant font-medium">Logrado</span>
+                <span id="gauge-achieved" class="font-bold text-primary">$0</span>
+              </div>
+            </div>
+          </div>
+
+        </div> 
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div class="bg-surface-container-lowest p-4 shadow-sm border-l-4 border-[#0050d4] rounded-r-lg">
+          <p class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider mb-2">Efectivo</p>
+          <div class="text-2xl font-black font-headline text-on-surface" id="score-efectivo">$0</div>
+        </div>
+        <div class="bg-surface-container-lowest p-4 shadow-sm border-l-4 border-[#006947] rounded-r-lg">
+          <p class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider mb-2">Transferencia</p>
+          <div class="text-2xl font-black font-headline text-on-surface" id="score-transferencia">$0</div>
+        </div>
+        <div class="bg-surface-container-lowest p-4 shadow-sm border-l-4 border-[#815100] rounded-r-lg">
+          <p class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider mb-2">Tarjeta</p>
+          <div class="text-2xl font-black font-headline text-on-surface" id="score-tarjeta">$0</div>
+        </div>
+        <div class="bg-surface-container-lowest p-4 shadow-sm border-l-4 border-[#b31b25] rounded-r-lg">
+          <p class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider mb-2">Pagala</p>
+          <div class="text-2xl font-black font-headline text-on-surface" id="score-pagala">$0</div>
+        </div>
+        <div class="bg-surface-container-lowest p-4 shadow-sm border-l-4 border-[#69f6b8] rounded-r-lg">
+          <p class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider mb-2">Payway</p>
+          <div class="text-2xl font-black font-headline text-on-surface" id="score-payway">$0</div>
+        </div>
+      </div>
+
+      <div class="w-full bg-surface-container-lowest rounded-xl overflow-hidden shadow-sm">
+        <div class="p-6 border-b border-outline-variant/10">
+          <h3 class="text-xl font-bold font-headline">Ingreso por Concepto</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left">
+            <thead>
+              <tr class="bg-surface-container-low text-[10px] font-black text-on-surface-variant uppercase tracking-widest">
+                <th class="px-8 py-4">Concepto</th>
+                <th class="px-8 py-4">Porcentaje</th>
+                <th class="px-8 py-4 text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody id="table-body" class="text-sm divide-y divide-outline-variant/10"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    let globalData = [];
+    let myChart = null;
+    let globalTarget = 2000; 
+    
+    let currentDateFilter = 'YEAR';
+    let currentCodigoFilter = 'TODOS';
+
+    const formatUSD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      buildDynamicDateFilters();
+      google.script.run.withSuccessHandler(initDashboard).getDashboardData();
+    });
+
+    function buildDynamicDateFilters() {
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const menu = document.getElementById('filter-menu');
+      
+      let html = `
+        <a class="block px-4 py-2 hover:bg-surface-container-low text-sm" onclick="setDateFilter('YEAR', 'Año Actual (${currentYear})')">Año Actual (${currentYear})</a>
+        <a class="block px-4 py-2 hover:bg-surface-container-low text-sm" onclick="setDateFilter('MTD', 'Acumulado Mensual')">Acumulado Mensual</a>
+        <a class="block px-4 py-2 hover:bg-surface-container-low text-sm" onclick="setDateFilter('30DAYS', 'Últimos 30 Días')">Últimos 30 Días</a>
+      `;
+      for(let i = 1; i <= 3; i++) {
+        html += `<a class="block px-4 py-2 hover:bg-surface-container-low text-sm" onclick="setDateFilter('${currentYear - i}', '${currentYear - i}')">${currentYear - i}</a>`;
+      }
+      menu.innerHTML = html;
+    }
+
+    function initDashboard(response) {
+      globalTarget = response.target; 
+      globalData = response.data.map(d => ({ ...d, fecha: new Date(d.fecha) }));
+      
+      const codigoMenu = document.getElementById('codigo-menu');
+      let codHtml = `<a class="block px-4 py-2 hover:bg-surface-container-low text-sm font-bold text-primary" onclick="setCodigoFilter('TODOS')">Todos los Códigos</a>`;
+      response.codigos.forEach(cod => {
+        codHtml += `<a class="block px-4 py-2 hover:bg-surface-container-low text-sm" onclick="setCodigoFilter('${cod}')">${cod}</a>`;
+      });
+      codigoMenu.innerHTML = codHtml;
+
+      document.getElementById('loader').style.display = 'none';
+      document.getElementById('gauge-target').innerText = formatUSD.format(globalTarget);
+      
+      setDateFilter('YEAR', `Año Actual (${new Date().getFullYear()})`); 
+      updateGauge(); 
+    }
+
+    function setDateFilter(filterType, label) {
+      currentDateFilter = filterType;
+      document.getElementById('current-filter-label').innerText = label;
+      applyFilters();
+    }
+
+    function setCodigoFilter(codigo) {
+      currentCodigoFilter = codigo;
+      document.getElementById('current-codigo-label').innerText = codigo === 'TODOS' ? 'Todos los Códigos' : codigo;
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const now = new Date();
+      let filtered = globalData; 
+
+      if (currentDateFilter === 'YEAR') {
+        filtered = filtered.filter(d => d.fecha.getFullYear() === now.getFullYear());
+      } else if (currentDateFilter === 'MTD') {
+        filtered = filtered.filter(d => d.fecha.getFullYear() === now.getFullYear() && d.fecha.getMonth() === now.getMonth());
+      } else if (currentDateFilter === '30DAYS') {
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(now.getDate() - 30);
+        filtered = filtered.filter(d => d.fecha >= thirtyDaysAgo);
+      } else if (!isNaN(currentDateFilter)) {
+        filtered = filtered.filter(d => d.fecha.getFullYear() == parseInt(currentDateFilter));
+      }
+
+      if (currentCodigoFilter !== 'TODOS') {
+        filtered = filtered.filter(d => d.codigo === currentCodigoFilter);
+      }
+
+      updateScorecards(filtered);
+      updateTable(filtered);
+      updateChart(filtered, currentDateFilter);
+    }
+
+    function updateScorecards(data) {
+      let grandTotal = 0, efectivo = 0, transferencia = 0, tarjeta = 0, pagala = 0, payway = 0;
+      data.forEach(d => {
+        grandTotal += d.total;
+        efectivo += d.efectivo;
+        transferencia += d.transferencia;
+        tarjeta += d.tarjeta;
+        pagala += d.pagala;
+        payway += d.payway;
+      });
+
+      document.getElementById('grand-total').innerText = formatUSD.format(grandTotal);
+      document.getElementById('score-efectivo').innerText = formatUSD.format(efectivo);
+      document.getElementById('score-transferencia').innerText = formatUSD.format(transferencia);
+      document.getElementById('score-tarjeta').innerText = formatUSD.format(tarjeta);
+      document.getElementById('score-pagala').innerText = formatUSD.format(pagala);
+      document.getElementById('score-payway').innerText = formatUSD.format(payway);
+    }
+
+    function updateTable(data) {
+      const grouped = {};
+      let totalSum = 0;
+
+      data.forEach(d => {
+        if(!grouped[d.concepto]) grouped[d.concepto] = 0;
+        grouped[d.concepto] += d.total;
+        totalSum += d.total;
+      });
+
+      const tbody = document.getElementById('table-body');
+      tbody.innerHTML = '';
+      const sortedKeys = Object.keys(grouped).sort((a,b) => grouped[b] - grouped[a]);
+
+      sortedKeys.forEach(concepto => {
+        const val = grouped[concepto];
+        const pct = totalSum > 0 ? ((val / totalSum) * 100).toFixed(1) : 0;
+        
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-surface-container-low/50 transition-colors";
+        tr.innerHTML = `
+          <td class="px-8 py-6 font-bold">${concepto}</td>
+          <td class="px-8 py-6">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-on-surface-variant w-10">${pct}%</span>
+              <div class="w-24 h-1.5 bg-surface-container-low rounded-full overflow-hidden">
+                <div class="h-full bg-primary" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          </td>
+          <td class="px-8 py-6 text-right font-black">${formatUSD.format(val)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateChart(data, filterType) {
+      const isYearly = (filterType === 'YEAR' || !isNaN(filterType));
+      const buckets = [];
+      const now = new Date();
+
+      if (isYearly) {
+        const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+        meses.forEach((m, i) => buckets.push({ label: m, sortKey: i, mem: 0, pn: 0, ref: 0, otr: 0 }));
+      } else if (filterType === 'MTD') {
+        const diasDelMes = now.getDate(); 
+        for (let i = 1; i <= diasDelMes; i++) {
+          buckets.push({ label: String(i), sortKey: i, mem: 0, pn: 0, ref: 0, otr: 0 });
+        }
+      } else if (filterType === '30DAYS') {
+        for (let i = 29; i >= 0; i--) {
+          let d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+          buckets.push({ 
+            label: String(d.getDate()), 
+            sortKey: d.getTime(), 
+            mem: 0, pn: 0, ref: 0, otr: 0 
+          });
+        }
+      }
+
+      data.forEach(d => {
+        let match = null;
+        if (isYearly) {
+          match = buckets.find(b => b.sortKey === d.fecha.getMonth());
+        } else if (filterType === 'MTD') {
+          match = buckets.find(b => b.sortKey === d.fecha.getDate());
+        } else if (filterType === '30DAYS') {
+          let startOfDay = new Date(d.fecha.getFullYear(), d.fecha.getMonth(), d.fecha.getDate()).getTime();
+          match = buckets.find(b => b.sortKey === startOfDay);
+        }
+
+        if (match) {
+          const c = d.concepto.toLowerCase();
+          if (c.includes("membresía") || c.includes("membresia")) match.mem += d.total;
+          else if (c.includes("primer nivel")) match.pn += d.total;
+          else if (c.includes("refrigerio") || c.includes("tienda")) match.ref += d.total;
+          else match.otr += d.total;
+        }
+      });
+
+      let accMem = 0, accPn = 0, accRef = 0, accOtr = 0;
+      const dsMem = [], dsPn = [], dsRef = [], dsOtr = [], labels = [];
+
+      buckets.forEach(b => {
+        accMem += b.mem;
+        accPn += b.pn;
+        accRef += b.ref;
+        accOtr += b.otr;
+        
+        dsMem.push(accMem);
+        dsPn.push(accPn);
+        dsRef.push(accRef);
+        dsOtr.push(accOtr);
+        labels.push(b.label);
+      });
+
+      const ctx = document.getElementById('mainChart').getContext('2d');
+      if (myChart) myChart.destroy();
+
+      myChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            { label: 'Membresía', data: dsMem, borderColor: '#0050d4', tension: 0.3, borderWidth: 3 },
+            { label: 'Primer Nivel', data: dsPn, borderColor: '#006947', tension: 0.3, borderWidth: 3 },
+            { label: 'Refrigerio', data: dsRef, borderColor: '#815100', tension: 0.3, borderWidth: 3 },
+            { label: 'Otros Ingresos', data: dsOtr, borderColor: '#b31b25', tension: 0.3, borderWidth: 3 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } },
+            tooltip: { mode: 'index', intersect: false } 
+          },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#e5e9eb' } },
+            x: { grid: { display: false } }
+          },
+          interaction: { mode: 'nearest', axis: 'x', intersect: false }
+        }
+      });
+    }
+
+    function updateGauge() {
+      const now = new Date();
+      
+      const currentMonthFilteredData = globalData.filter(d => {
+        if (d.fecha.getFullYear() !== now.getFullYear() || d.fecha.getMonth() !== now.getMonth()) {
+          return false;
+        }
+        
+        const c = d.concepto.toLowerCase();
+        return c.includes("membresía") || c.includes("membresia") || c.includes("primer nivel");
+      });
+
+      const mesTotal = currentMonthFilteredData.reduce((acc, curr) => acc + curr.total, 0);
+      const target = globalTarget;
+      
+      let pct = target > 0 ? (mesTotal / target) * 100 : 0;
+      if (pct > 100) pct = 100; 
+
+      const rotation = (pct * 1.8) - 135;
+
+      document.getElementById('gauge-achieved').innerText = formatUSD.format(mesTotal);
+      document.getElementById('gauge-percent').innerText = `${pct.toFixed(0)}%`;
+      document.getElementById('gauge-fill').style.transform = `rotate(${rotation}deg)`;
+    }
+  </script>
+</body>
+</html>
