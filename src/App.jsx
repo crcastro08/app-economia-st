@@ -247,7 +247,9 @@ function App() {
       if (!prev) return prev;
       const esCuota = c && c.esCuota ? c.esCuota.toLowerCase() : prev.esCuota;
       let codigo = prev.codigo;
-      if (esCuota === "si") {
+      if (prev.formaDePago === "Especies") {
+        codigo = "";
+      } else if (esCuota === "si") {
         const miem = (data.miembros || []).find(x => x.nombre === prev.miembro);
         if (miem && miem.codigoRef) codigo = miem.codigoRef;
       } else if (c && c.codigoAux !== undefined) {
@@ -262,11 +264,34 @@ function App() {
     setEditingRecord(prev => {
       if (!prev) return prev;
       let codigo = prev.codigo;
-      if ((prev.esCuota || "").toLowerCase() === "si") {
+      if (prev.formaDePago === "Especies") {
+        codigo = "";
+      } else if ((prev.esCuota || "").toLowerCase() === "si") {
         const miem = (data.miembros || []).find(x => x.nombre === name);
         if (miem && miem.codigoRef) codigo = miem.codigoRef;
       }
       return { ...prev, miembro: name, codigo };
+    });
+  };
+
+  const handleEditFormaPagoChange = (newForma) => {
+    setEditingRecord(prev => {
+      if (!prev) return prev;
+      if (newForma === "Especies") {
+        return { ...prev, formaDePago: newForma, codigo: "" };
+      }
+      let codigo = prev.codigo;
+      if (!codigo) {
+        const c = (data.conceptos || []).find(x => x.concepto === prev.concepto);
+        const esCuota = (prev.esCuota || (c && c.esCuota ? c.esCuota : "")).toLowerCase();
+        if (esCuota === "si") {
+          const miem = (data.miembros || []).find(x => x.nombre === prev.miembro);
+          if (miem && miem.codigoRef) codigo = miem.codigoRef;
+        } else if (c && c.codigoAux !== undefined) {
+          codigo = c.codigoAux;
+        }
+      }
+      return { ...prev, formaDePago: newForma, codigo };
     });
   };
 
@@ -327,7 +352,9 @@ function App() {
     setFormData(prev => ({ ...prev, concepto: concName, esCuota, codigo: newCodigo }));
   };
 
-  const calculateCodigo = (concName, esCuota, memberName, radio, cat2, cat1) => {
+  const calculateCodigo = (concName, esCuota, memberName, radio, cat2, cat1, formaDePagoOverride) => {
+    const forma = formaDePagoOverride !== undefined ? formaDePagoOverride : formData.formaDePago;
+    if (forma === "Especies") return "";
     const catActiva = radio === "1" ? cat1 : cat2;
     const miem = data.miembros.find(x => x.nombre === memberName && x.categoria === catActiva);
     const conc = data.conceptos.find(x => x.concepto === concName);
@@ -361,7 +388,7 @@ function App() {
     if (!formData.miembro) return alert("Seleccione un miembro");
     
     // Validation from original
-    if (formData.codigo === "" && formData.concepto !== "Especies" && formData.concepto !== "Coacna") {
+    if (formData.codigo === "" && formData.formaDePago !== "Especies" && formData.concepto !== "Especies" && formData.concepto !== "Coacna") {
       return alert("El Campo Codigo esta vacio, es posible que el usuario no este registrado");
     }
 
@@ -376,6 +403,7 @@ function App() {
 
       const payload = {
         ...formData,
+        codigo: formData.formaDePago === "Especies" ? "" : formData.codigo,
         saldo: activeSaldo,
         cuota: activeCuota,
         fechaRegistro
@@ -689,7 +717,19 @@ function App() {
                 <label>Forma de Pago</label>
                 <select 
                   value={formData.formaDePago} 
-                  onChange={e => setFormData({...formData, formaDePago: e.target.value})}
+                  onChange={e => {
+                    const newForma = e.target.value;
+                    const newCodigo = calculateCodigo(
+                      formData.concepto,
+                      formData.esCuota,
+                      formData.miembro,
+                      formData.radioFila,
+                      formData.cat2,
+                      memberDetails.categoria,
+                      newForma
+                    );
+                    setFormData(prev => ({ ...prev, formaDePago: newForma, codigo: newCodigo }));
+                  }}
                 >
                   <option>Efectivo</option>
                   <option>Tarjeta</option>
@@ -1070,7 +1110,7 @@ function App() {
                   <label>Forma de Pago</label>
                   <select
                     value={editingRecord.formaDePago}
-                    onChange={e => setEditingRecord({ ...editingRecord, formaDePago: e.target.value })}
+                    onChange={e => handleEditFormaPagoChange(e.target.value)}
                   >
                     {editingRecord.formaDePago && !["Efectivo", "Tarjeta", "Transferencia", "Pagala", "PayWay", "Especies"].includes(editingRecord.formaDePago) && (
                       <option value={editingRecord.formaDePago}>{editingRecord.formaDePago}</option>

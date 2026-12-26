@@ -108,7 +108,7 @@
     <div class="col"><label>Valor:</label><input type="number" id="valor"></div>
     <div class="col">
       <label>Forma de Pago:</label>
-      <select id="formaPago">
+      <select id="formaPago" onchange="actualizarLogicaCodigo()">
         <option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option>
         <option>Pagala</option><option>PayWay</option><option>Especies</option>
       </select>
@@ -230,6 +230,11 @@
   }
 
   function actualizarLogicaCodigo() {
+    if (document.getElementById('formaPago').value === "Especies") {
+      document.getElementById('codigo').value = "";
+      return;
+    }
+
     const esCuota = document.getElementById('esCuota').value;
     const nombreMiembro = document.getElementById('miembro').value;
     
@@ -265,8 +270,10 @@ function enviar() {
       return;
     }
 
+    const formaPagoVal = document.getElementById('formaPago').value;
+
     // 3. VALIDACIÓN: Campo Código vacío con excepciones //AQUI HUBO UN CAMBIO EN CODIGO NO ASI EN GEMINI
-    if (codigoVal === "" && conceptoVal !== "Especies" && conceptoVal !== "Coacna" && miembroVal !== "Membresias Pendientes") {
+    if (codigoVal === "" && formaPagoVal !== "Especies" && conceptoVal !== "Especies" && conceptoVal !== "Coacna" && miembroVal !== "Membresias Pendientes") {
       alert("El Campo Codigo esta vacio, es posible que el usuario no este registrado");
       return;
     }
@@ -286,11 +293,11 @@ function enviar() {
       concepto: conceptoVal,
       esCuota: document.getElementById('esCuota').value,
       valor: document.getElementById('valor').value,
-      formaDePago: document.getElementById('formaPago').value,
+      formaDePago: formaPagoVal,
       saldo: saldoAEnviar,
       cuota: cuotaAEnviar,
       observaciones: document.getElementById('observaciones').value,
-      codigo: codigoVal,
+      codigo: formaPagoVal === "Especies" ? "" : codigoVal,
       enviarCorreo: document.getElementById('checkCorreo').checked
     };
 

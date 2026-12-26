@@ -261,7 +261,7 @@ class newData {
     this.valor = parseFloat(valor) || 0;
     this.saldo = saldo;
     this.comentario = comentario;
-    this.codigo = codigo;
+    this.codigo = (formaDePago === "Especies") ? "" : codigo;
 
     const com_Tarjeta = 0.9865;
     const com_Pagala = 0.9723;

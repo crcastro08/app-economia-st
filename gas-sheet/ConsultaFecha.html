@@ -256,7 +256,7 @@
         </div>
         <div>
           <label for="editFormaPago">Forma de Pago:</label>
-          <select id="editFormaPago"></select>
+          <select id="editFormaPago" onchange="alCambiarFormaPago()"></select>
         </div>
       </div>
 
@@ -472,6 +472,11 @@
     const esCuota = conc.esCuota ? conc.esCuota.toLowerCase() : "";
     document.getElementById('editEsCuota').value = esCuota;
 
+    if (document.getElementById('editFormaPago').value === "Especies") {
+      document.getElementById('editCodigo').value = "";
+      return;
+    }
+
     if (esCuota === "si") {
       const nombreMiembro = document.getElementById('editMiembro').value.trim();
       const miem = catalogo.miembros.find(m => m.nombre === nombreMiembro);
@@ -484,6 +489,11 @@
   }
 
   function alCambiarMiembro() {
+    if (document.getElementById('editFormaPago').value === "Especies") {
+      document.getElementById('editCodigo').value = "";
+      return;
+    }
+
     const esCuota = document.getElementById('editEsCuota').value.trim().toLowerCase();
     if (esCuota === "si") {
       const nombreMiembro = document.getElementById('editMiembro').value.trim();
@@ -491,6 +501,14 @@
       if (miem && miem.codigoRef) {
         document.getElementById('editCodigo').value = miem.codigoRef;
       }
+    }
+  }
+
+  function alCambiarFormaPago() {
+    if (document.getElementById('editFormaPago').value === "Especies") {
+      document.getElementById('editCodigo').value = "";
+    } else if (!document.getElementById('editCodigo').value.trim()) {
+      alCambiarConcepto();
     }
   }
 
